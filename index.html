@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mecchachameleon Multi-Device Game</title>
+  <!-- PeerJS library for cross-device networking -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+    body { background: #1a1a24; color: #fff; height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+    .card { background: #252636; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); width: 380px; text-align: center; }
+    h2 { margin-bottom: 15px; color: #7289da; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #3f415a; background: #1e1f2c; color: white; border-radius: 6px; outline: none; }
+    button { width: 100%; padding: 12px; background: #7289da; border: none; color: white; font-size: 16px; border-radius: 6px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
+    button:hover { background: #5b6eae; }
+    .error { color: #ff5555; margin-top: 10px; font-size: 14px; }
+
+    /* Room Screen Specifics */
+    .room-options { display: flex; flex-direction: column; gap: 10px; }
+
+    /* Chat App Layout */
+    #chat-container { display: none; width: 800px; height: 600px; background: #252636; border-radius: 12px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    #chat-header { background: #1e1f2c; padding: 15px; text-align: center; font-weight: bold; font-size: 18px; border-bottom: 1px solid #3f415a; }
+    #chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .message { background: #1e1f2c; padding: 10px 15px; border-radius: 8px; max-width: 80%; align-self: flex-start; word-wrap: break-word; }
+    .message .username { font-size: 12px; color: #7289da; font-weight: bold; margin-bottom: 4px; }
+    .message.system { background: #3f415a; align-self: center; font-style: italic; color: #ffda6a; }
+    #chat-input-area { display: flex; padding: 15px; background: #1e1f2c; gap: 10px; }
+    #chat-input-area input { margin-bottom: 0; }
+
+    /* Game Modal & Canvas */
+    #game-modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
+    #game-box { background: #252636; padding: 20px; border-radius: 12px; text-align: center; width: 840px; }
+    #canvas-container { position: relative; width: 800px; height: 500px; margin: 15px auto; border-radius: 8px; overflow: hidden; cursor: crosshair; }
+    canvas { width: 100%; height: 100%; display: block; }
+    #game-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    .color-tools { display: flex; gap: 10px; align-items: center; }
+    #timer-display { font-size: 18px; font-weight: bold; color: #ffda6a; }
+    #role-display { font-size: 18px; font-weight: bold; color: #7289da; }
+    #cooldown-display { font-size: 16px; font-weight: bold; color: #ff5555; margin-left: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Password Step -->
+  <div id="password-screen" class="card">
+    <h2>Enter Password</h2>
+    <input type="password" id="password-input" placeholder="Password">
+    <button onclick="checkPassword()">Unlock</button>
+    <div id="pass-error" class="error"></div>
+  </div>
+
+  <!-- 2. Username & Room Connection Step -->
+  <div id="username-screen" class="card" style="display: none;">
+    <h2>Setup Player</h2>
+    <input type="text" id="username-input" placeholder="Your Username">
+    
+    <div class="room-options">
+      <button onclick="hostRoom()">Host New Game Code</button>
+      <div style="margin: 5px 0; font-size: 12px; color: #aaa;">- OR JOIN A BROTHER'S CODE -</div>
+      <input type="text" id="join-code-input" placeholder="Enter Host Code">
+      <button style="background: #2ecc71;" onclick="joinRoom()">Join Game Room</button>
+    </div>
+    <div id="room-error" class="error"></div>
+  </div>
+
+  <!-- 3. Chat Room Screen -->
+  <div id="chat-container">
+    <div id="chat-header">
+      Global Chatroom 
+      <span id="room-id-tag" style="font-size: 13px; color: #ffda6a; margin-left: 10px;"></span>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-input-area">
+      <input type="text" id="chat-input" placeholder="Type a message (or type #Mecchachameleon to start a game)...">
+      <button style="width: 100px;" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- 4. Game Screen Container -->
+  <div id="game-modal">
+    <div id="game-box">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span id="role-display">Role: Assigning...</span>
+        <div>
+          <span id="cooldown-display"></span>
+          <span id="timer-display">Phase: Waiting</span>
+        </div>
+      </div>
+      <div id="canvas-container">
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+      </div>
+      <div id="game-controls">
+        <div class="color-tools" id="painter-tools">
+          <label>Pick Color: </label>
+          <input type="color" id="player-color" value="#ff0000">
+          <small>(Click background or yourself to blend in! Use Arrow/WASD keys to move)</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CORRECT_PASSWORD = "password that's in-passible";
+    let myUsername = "";
+    let myColor = "#ff0000";
+    let isSeeker = false;
+    let isHost = false;
+    
+    let gamePhase = "none";
+    let timerVal = 0;
+    let timerInterval = null;
+
+    // Seeker Cooldown
+    let seekerCooldown = false;
+    let cooldownTimer = 0;
+    let cooldownInterval = null;
+
+    // Coordinates
+    let myX = Math.random() * 700 + 50;
+    let myY = Math.random() * 400 + 50;
+    let players = {}; 
+
+    // Peer Networking
+    let peer = null;
+    let connections = []; // Host keeps track of all joined peers
+    let hostConn = null;  // Client keeps track of connection to host
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function checkPassword() {
+      const input = document.getElementById('password-input').value;
+      if (input.trim().toLowerCase() === CORRECT_PASSWORD) {
+        document.getElementById('password-screen').style.display = 'none';
+        document.getElementById('username-screen').style.display = 'block';
+      } else {
+        document.getElementById('pass-error').innerText = "Incorrect Password!";
+      }
+    }
+
+    // Host a Room (Computer)
+    function hostRoom() {
+      const name = document.getElementById('username-input').value.trim();
+      if (!name) return alert("Please enter a username!");
+      
+      myUsername = name;
+      isHost = true;
+      isSeeker = true; // Host is always the Seeker
+
+      // Generate short 4-letter room code
+      const roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+      peer = new Peer('meccha-' + roomCode);
+
+      peer.on('open', (id) => {
+        enterChat(roomCode);
+        appendMessage('System', `Room created! Give your brother code: ${roomCode}`, true);
+      });
+
+      peer.on('connection', (conn) => {
+        connections.push(conn);
+        setupConnectionListeners(conn);
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('room-error').innerText = "Network Error! Try hosting again.";
+      });
+    }
+
+    // Join a Room (iPad)
+    function joinRoom() {
+      const name = document.getElementById('username-input').value.trim();
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!name || !code) return alert("Enter both username and room code!");
+
+      myUsername = name;
+      isHost = false;
+      isSeeker = false; // Joiner is a Runner/Hider
+
+      peer = new Peer();
+
+      peer.on('open', () => {
+        hostConn = peer.connect('meccha-' + code);
+        
+        hostConn.on('open', () => {
+          enterChat(code);
+          setupConnectionListeners(hostConn);
+          // Register with host
+          sendData({ type: 'REGISTER', sender: myUsername });
+        });
+
+        hostConn.on('error', () => {
+          document.getElementById('room-error').innerText = "Could not connect to room code!";
+        });
+      });
+    }
+
+    function enterChat(code) {
+      document.getElementById('username-screen').style.display = 'none';
+      document.getElementById('chat-container').style.display = 'flex';
+      document.getElementById('room-id-tag').innerText = `[ROOM CODE: ${code}]`;
+    }
+
+    // Network Message Hub
+    function sendData(data) {
+      if (isHost) {
+        // Broadcast to all connected clients
+        connections.forEach(c => c.open && c.send(data));
+      } else if (hostConn && hostConn.open) {
+        // Send to host
+        hostConn.send(data);
+      }
+    }
+
+    function setupConnectionListeners(conn) {
+      conn.on('data', (data) => {
+        if (isHost) {
+          // Host relays incoming data to all other peers
+          connections.forEach(c => {
+            if (c !== conn && c.open) c.send(data);
+          });
+        }
+        handleNetworkData(data);
+      });
+    }
+
+    function handleNetworkData(data) {
+      if (data.type === 'CHAT') {
+        appendMessage(data.sender, data.msg);
+      } else if (data.type === 'SYSTEM') {
+        appendMessage('System', data.msg, true);
+      } else if (data.type === 'REGISTER') {
+        appendMessage('System', `${data.sender} joined the room!`, true);
+      } else if (data.type === 'START_INVITE') {
+        triggerInvite(data.sender);
+      } else if (data.type === 'SYNC_GAME') {
+        setupGamePhase(data.patternSeed);
+      } else if (data.type === 'POS_UPDATE') {
+        players[data.sender] = data.playerData;
+      } else if (data.type === 'TAGGED') {
+        if (data.target === myUsername) {
+          players[myUsername].isCaught = true;
+          alert("You were found by the Seeker!");
+        }
+      }
+    }
+
+    // Chat Functions
+    function sendMessage() {
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (text === "#Mecchachameleon") {
+        sendData({ type: 'START_INVITE', sender: myUsername });
+        triggerInvite(myUsername);
+      } else {
+        sendData({ type: 'CHAT', sender: myUsername, msg: text });
+        appendMessage(myUsername, text);
+      }
+      input.value = '';
+    }
+
+    function appendMessage(sender, msg, isSystem = false) {
+      const container = document.getElementById('chat-messages');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${isSystem ? 'system' : ''}`;
+      if (!isSystem) {
+        msgDiv.innerHTML = `<div class="username">${sender}</div>${msg}`;
+      } else {
+        msgDiv.innerText = msg;
+      }
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // Game Core
+    let seed = 0;
+    function triggerInvite(inviter) {
+      appendMessage('System', `${inviter} triggered #Mecchachameleon! Game starting...`, true);
+      
+      if (isHost) {
+        setTimeout(() => {
+          seed = Math.random();
+          sendData({ type: 'SYNC_GAME', patternSeed: seed });
+          setupGamePhase(seed);
+        }, 1000);
+      }
+    }
+
+    function generateRandomPattern(seedVal) {
+      ctx.fillStyle = '#2b2b36';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'];
+      let random = () => { seedVal = (seedVal * 9301 + 49297) % 233280; return seedVal / 233280; };
+
+      for (let i = 0; i < 80; i++) {
+        ctx.fillStyle = colors[Math.floor(random() * colors.length)];
+        let shape = Math.floor(random() * 3);
+        let x = random() * canvas.width;
+        let y = random() * canvas.height;
+        let size = random() * 80 + 20;
+
+        ctx.beginPath();
+        if (shape === 0) ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+        else if (shape === 1) ctx.fillRect(x, y, size, size);
+        else {
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + size, y + size);
+          ctx.lineTo(x - size, y + size);
+        }
+        ctx.fill();
+      }
+    }
+
+    function setupGamePhase(patternSeed) {
+      document.getElementById('game-modal').style.display = 'flex';
+      generateRandomPattern(patternSeed);
+
+      seekerCooldown = false;
+      cooldownTimer = 0;
+      clearInterval(cooldownInterval);
+      document.getElementById('cooldown-display').innerText = "";
+
+      gamePhase = "hiding";
+      timerVal = 60; 
+      
+      document.getElementById('role-display').innerText = isSeeker ? "Role: SEEKER (Wait for hiding phase)" : "Role: RUNNER / HIDER";
+      document.getElementById('painter-tools').style.display = isSeeker ? 'none' : 'flex';
+
+      players[myUsername] = { x: myX, y: myY, color: myColor, isSeeker: isSeeker, isCaught: false };
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerVal--;
+        if (gamePhase === "hiding") {
+          document.getElementById('timer-display').innerText = `Hiding Time: ${timerVal}s`;
+          if (timerVal <= 0) {
+            gamePhase = "seeking";
+            timerVal = 30;
+            document.getElementById('role-display').innerText = isSeeker ? "Role: SEEKER (Touch hiders!)" : "Role: RUNNER (Frozen!)";
+          }
+        } else if (gamePhase === "seeking") {
+          document.getElementById('timer-display').innerText = `Seeking Time: ${timerVal}s`;
+          if (timerVal <= 0) {
+            endGame(false);
+          }
+        }
+      }, 1000);
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Color Selector for Runners
+    document.getElementById('player-color').addEventListener('input', (e) => {
+      if (!isSeeker && gamePhase === 'hiding') {
+        myColor = e.target.value;
+      }
+    });
+
+    // Touch/Key Movement Controls for iPad and PC
+    window.addEventListener('keydown', (e) => {
+      if (!isSeeker && gamePhase === 'hiding') {
+        const speed = 8;
+        if (e.key === "ArrowUp" || e.key === "w") myY = Math.max(15, myY - speed);
+        if (e.key === "ArrowDown" || e.key === "s") myY = Math.min(canvas.height - 15, myY + speed);
+        if (e.key === "ArrowLeft" || e.key === "a") myX = Math.max(15, myX - speed);
+        if (e.key === "ArrowRight" || e.key === "d") myX = Math.min(canvas.width - 15, myX + speed);
+      }
+    });
+
+    // Tap/Click for iPad Movement (for Runners)
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const touchX = e.clientX - rect.left;
+      const touchY = e.clientY - rect.top;
+
+      // Move Runner toward tap on iPad
+      if (!isSeeker && gamePhase === 'hiding') {
+        myX = touchX;
+        myY = touchY;
+      }
+
+      // Seeker Tagging with 5-Second Cooldown
+      if (isSeeker && gamePhase === 'seeking') {
+        if (seekerCooldown) return;
+
+        Object.keys(players).forEach(user => {
+          if (user !== myUsername && !players[user].isCaught) {
+            const p = players[user];
+            const dist = Math.hypot(p.x - touchX, p.y - touchY);
+            if (dist < 30) {
+              sendData({ type: 'TAGGED', target: user });
+              players[user].isCaught = true;
+            }
+          }
+        });
+
+        // Start 5s Cooldown
+        seekerCooldown = true;
+        cooldownTimer = 5;
+        document.getElementById('cooldown-display').innerText = `[Cooldown: ${cooldownTimer}s]`;
+
+        cooldownInterval = setInterval(() => {
+          cooldownTimer--;
+          if (cooldownTimer > 0) {
+            document.getElementById('cooldown-display').innerText = `[Cooldown: ${cooldownTimer}s]`;
+          } else {
+            clearInterval(cooldownInterval);
+            seekerCooldown = false;
+            document.getElementById('cooldown-display').innerText = "";
+          }
+        }, 1000);
+
+        const hiders = Object.keys(players).filter(u => !players[u].isSeeker);
+        const allCaught = hiders.length > 0 && hiders.every(u => players[u].isCaught);
+        if (allCaught) {
+          endGame(true);
+        }
+      }
+    });
+
+    function endGame(seekerWon) {
+      gamePhase = "ended";
+      clearInterval(timerInterval);
+      clearInterval(cooldownInterval);
+      setTimeout(() => {
+        alert(seekerWon ? "Seeker Won! Caught all hiders!" : "Hiders Won! Time ran out!");
+        document.getElementById('game-modal').style.display = 'none';
+      }, 100);
+    }
+
+    function gameLoop() {
+      if (players[myUsername]) {
+        players[myUsername].x = myX;
+        players[myUsername].y = myY;
+        players[myUsername].color = myColor;
+        sendData({ type: 'POS_UPDATE', sender: myUsername, playerData: players[myUsername] });
+      }
+
+      generateRandomPattern(seed);
+
+      Object.keys(players).forEach(user => {
+        const p = players[user];
+        if (p.isSeeker) return;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+        ctx.fillStyle = p.isCaught ? '#555555' : p.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(user, p.x - 15, p.y - 20);
+      });
+
+      if (gamePhase !== "ended") {
+        requestAnimationFrame(gameLoop);
+      }
+    }
+  </script>
+</body>
+</html>
