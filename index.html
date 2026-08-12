@@ -3,21 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mecchachameleon Multi-Device Game</title>
-  <!-- PeerJS library for cross-device networking -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <title>Eggplays Chat & Game</title>
+  <!-- Free Public MQTT Library (No setup required, works 100% cross-device) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
     body { background: #1a1a24; color: #fff; height: 100vh; display: flex; justify-content: center; align-items: center; }
 
     .card { background: #252636; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); width: 380px; text-align: center; }
     h2 { margin-bottom: 15px; color: #7289da; }
-    input[type="text"], input[type="password"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #3f415a; background: #1e1f2c; color: white; border-radius: 6px; outline: none; }
+    input[type="text"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #3f415a; background: #1e1f2c; color: white; border-radius: 6px; outline: none; }
     button { width: 100%; padding: 12px; background: #7289da; border: none; color: white; font-size: 16px; border-radius: 6px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
     button:hover { background: #5b6eae; }
     .error { color: #ff5555; margin-top: 10px; font-size: 14px; }
 
-    /* Room Screen Specifics */
     .room-options { display: flex; flex-direction: column; gap: 10px; }
 
     /* Chat App Layout */
@@ -44,32 +43,24 @@
 </head>
 <body>
 
-  <!-- 1. Password Step -->
-  <div id="password-screen" class="card">
-    <h2>Enter Password</h2>
-    <input type="password" id="password-input" placeholder="Password">
-    <button onclick="checkPassword()">Unlock</button>
-    <div id="pass-error" class="error"></div>
-  </div>
-
-  <!-- 2. Username & Room Connection Step -->
-  <div id="username-screen" class="card" style="display: none;">
+  <!-- 1. Username & Room Connection Step (Starts Directly Here) -->
+  <div id="username-screen" class="card">
     <h2>Setup Player</h2>
     <input type="text" id="username-input" placeholder="Your Username">
     
     <div class="room-options">
-      <button onclick="hostRoom()">Host New Game Code</button>
-      <div style="margin: 5px 0; font-size: 12px; color: #aaa;">- OR JOIN A BROTHER'S CODE -</div>
-      <input type="text" id="join-code-input" placeholder="Enter Host Code">
-      <button style="background: #2ecc71;" onclick="joinRoom()">Join Game Room</button>
+      <button onclick="hostRoom()">Host New Game Room</button>
+      <div style="margin: 5px 0; font-size: 12px; color: #aaa;">- OR JOIN FRIENDS -</div>
+      <input type="text" id="join-code-input" placeholder="Enter Room Code">
+      <button style="background: #2ecc71;" onclick="joinRoom()">Join Friends</button>
     </div>
     <div id="room-error" class="error"></div>
   </div>
 
-  <!-- 3. Chat Room Screen -->
+  <!-- 2. Chat Room Screen -->
   <div id="chat-container">
     <div id="chat-header">
-      Global Chatroom 
+      Eggplays Chatroom 
       <span id="room-id-tag" style="font-size: 13px; color: #ffda6a; margin-left: 10px;"></span>
     </div>
     <div id="chat-messages"></div>
@@ -79,7 +70,7 @@
     </div>
   </div>
 
-  <!-- 4. Game Screen Container -->
+  <!-- 3. Game Screen Container -->
   <div id="game-modal">
     <div id="game-box">
       <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -96,104 +87,93 @@
         <div class="color-tools" id="painter-tools">
           <label>Pick Color: </label>
           <input type="color" id="player-color" value="#ff0000">
-          <small>(Click background or yourself to blend in! Use Arrow/WASD keys to move)</small>
+          <small>(Tap screen or use WASD/Arrows to move)</small>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    const CORRECT_PASSWORD = "password that's in-passible";
     let myUsername = "";
     let myColor = "#ff0000";
     let isSeeker = false;
     let isHost = false;
+    let roomCode = "";
+    let client = null;
+    let roomTopic = "";
     
     let gamePhase = "none";
     let timerVal = 0;
     let timerInterval = null;
 
-    // Seeker Cooldown
     let seekerCooldown = false;
     let cooldownTimer = 0;
     let cooldownInterval = null;
 
-    // Coordinates
     let myX = Math.random() * 700 + 50;
     let myY = Math.random() * 400 + 50;
     let players = {}; 
 
-    // Peer Networking
-    let peer = null;
-    let connections = []; // Host keeps track of all joined peers
-    let hostConn = null;  // Client keeps track of connection to host
-
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    function checkPassword() {
-      const input = document.getElementById('password-input').value;
-      if (input.trim().toLowerCase() === CORRECT_PASSWORD) {
-        document.getElementById('password-screen').style.display = 'none';
-        document.getElementById('username-screen').style.display = 'block';
-      } else {
-        document.getElementById('pass-error').innerText = "Incorrect Password!";
-      }
+    function connectMQTT(code, onReady) {
+      document.getElementById('room-error').innerText = "Connecting...";
+      roomCode = code.toUpperCase();
+      roomTopic = "eggplays/game/" + roomCode;
+
+      // Connects over standard WebSockets (wss://) via public broker
+      client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+
+      client.on('connect', () => {
+        client.subscribe(roomTopic, (err) => {
+          if (!err) {
+            enterChat(roomCode);
+            onReady();
+          }
+        });
+      });
+
+      client.on('message', (topic, payload) => {
+        try {
+          const data = JSON.parse(payload.toString());
+          if (data.sender !== myUsername) {
+            handleNetworkData(data);
+          }
+        } catch(e){}
+      });
+
+      client.on('error', () => {
+        document.getElementById('room-error').innerText = "Connection failed. Retry!";
+      });
     }
 
-    // Host a Room (Computer)
     function hostRoom() {
       const name = document.getElementById('username-input').value.trim();
       if (!name) return alert("Please enter a username!");
       
       myUsername = name;
       isHost = true;
-      isSeeker = true; // Host is always the Seeker
+      isSeeker = true;
 
-      // Generate short 4-letter room code
-      const roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
-      peer = new Peer('meccha-' + roomCode);
-
-      peer.on('open', (id) => {
-        enterChat(roomCode);
-        appendMessage('System', `Room created! Give your brother code: ${roomCode}`, true);
-      });
-
-      peer.on('connection', (conn) => {
-        connections.push(conn);
-        setupConnectionListeners(conn);
-      });
-
-      peer.on('error', (err) => {
-        document.getElementById('room-error').innerText = "Network Error! Try hosting again.";
+      const newCode = Math.floor(1000 + Math.random() * 9000).toString();
+      connectMQTT(newCode, () => {
+        appendMessage('System', `Room created! Tell friends to join Code: ${newCode}`, true);
       });
     }
 
-    // Join a Room (iPad)
     function joinRoom() {
       const name = document.getElementById('username-input').value.trim();
-      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      const code = document.getElementById('join-code-input').value.trim();
       if (!name || !code) return alert("Enter both username and room code!");
 
       myUsername = name;
       isHost = false;
-      isSeeker = false; // Joiner is a Runner/Hider
+      isSeeker = false;
 
-      peer = new Peer();
-
-      peer.on('open', () => {
-        hostConn = peer.connect('meccha-' + code);
-        
-        hostConn.on('open', () => {
-          enterChat(code);
-          setupConnectionListeners(hostConn);
-          // Register with host
-          sendData({ type: 'REGISTER', sender: myUsername });
-        });
-
-        hostConn.on('error', () => {
-          document.getElementById('room-error').innerText = "Could not connect to room code!";
-        });
+      connectMQTT(code, () => {
+        sendData({ type: 'REGISTER', sender: myUsername });
+        appendMessage('System', `Connected to Room ${code}!`, true);
       });
     }
 
@@ -203,27 +183,11 @@
       document.getElementById('room-id-tag').innerText = `[ROOM CODE: ${code}]`;
     }
 
-    // Network Message Hub
     function sendData(data) {
-      if (isHost) {
-        // Broadcast to all connected clients
-        connections.forEach(c => c.open && c.send(data));
-      } else if (hostConn && hostConn.open) {
-        // Send to host
-        hostConn.send(data);
+      if (client && client.connected) {
+        data.sender = myUsername;
+        client.publish(roomTopic, JSON.stringify(data));
       }
-    }
-
-    function setupConnectionListeners(conn) {
-      conn.on('data', (data) => {
-        if (isHost) {
-          // Host relays incoming data to all other peers
-          connections.forEach(c => {
-            if (c !== conn && c.open) c.send(data);
-          });
-        }
-        handleNetworkData(data);
-      });
     }
 
     function handleNetworkData(data) {
@@ -247,7 +211,6 @@
       }
     }
 
-    // Chat Functions
     function sendMessage() {
       const input = document.getElementById('chat-input');
       const text = input.value.trim();
@@ -276,7 +239,6 @@
       container.scrollTop = container.scrollHeight;
     }
 
-    // Game Core
     let seed = 0;
     function triggerInvite(inviter) {
       appendMessage('System', `${inviter} triggered #Mecchachameleon! Game starting...`, true);
@@ -354,14 +316,12 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Color Selector for Runners
     document.getElementById('player-color').addEventListener('input', (e) => {
       if (!isSeeker && gamePhase === 'hiding') {
         myColor = e.target.value;
       }
     });
 
-    // Touch/Key Movement Controls for iPad and PC
     window.addEventListener('keydown', (e) => {
       if (!isSeeker && gamePhase === 'hiding') {
         const speed = 8;
@@ -372,19 +332,16 @@
       }
     });
 
-    // Tap/Click for iPad Movement (for Runners)
     canvas.addEventListener('pointerdown', (e) => {
       const rect = canvas.getBoundingClientRect();
       const touchX = e.clientX - rect.left;
       const touchY = e.clientY - rect.top;
 
-      // Move Runner toward tap on iPad
       if (!isSeeker && gamePhase === 'hiding') {
         myX = touchX;
         myY = touchY;
       }
 
-      // Seeker Tagging with 5-Second Cooldown
       if (isSeeker && gamePhase === 'seeking') {
         if (seekerCooldown) return;
 
@@ -392,14 +349,13 @@
           if (user !== myUsername && !players[user].isCaught) {
             const p = players[user];
             const dist = Math.hypot(p.x - touchX, p.y - touchY);
-            if (dist < 30) {
+            if (dist < 35) {
               sendData({ type: 'TAGGED', target: user });
               players[user].isCaught = true;
             }
           }
         });
 
-        // Start 5s Cooldown
         seekerCooldown = true;
         cooldownTimer = 5;
         document.getElementById('cooldown-display').innerText = `[Cooldown: ${cooldownTimer}s]`;
