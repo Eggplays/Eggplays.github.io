@@ -4,46 +4,49 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Eggplays Chat & Game</title>
-  <!-- Free Public MQTT Library (No setup required, works 100% cross-device) -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
-    body { background: #1a1a24; color: #fff; height: 100vh; display: flex; justify-content: center; align-items: center; }
+    body { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); color: #fff; height: 100vh; display: flex; justify-content: center; align-items: center; }
 
-    .card { background: #252636; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); width: 380px; text-align: center; }
-    h2 { margin-bottom: 15px; color: #7289da; }
-    input[type="text"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #3f415a; background: #1e1f2c; color: white; border-radius: 6px; outline: none; }
-    button { width: 100%; padding: 12px; background: #7289da; border: none; color: white; font-size: 16px; border-radius: 6px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
-    button:hover { background: #5b6eae; }
+    .card { background: linear-gradient(145deg, #232526, #414345); padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); width: 380px; text-align: center; }
+    h2 { margin-bottom: 15px; color: #a8c0ff; }
+    input[type="text"] { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #555; background: #1e1f2c; color: white; border-radius: 6px; outline: none; }
+    button { width: 100%; padding: 12px; background: linear-gradient(90deg, #36d1dc, #5b86e5); border: none; color: white; font-size: 16px; border-radius: 6px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; font-weight: bold; }
+    button:hover { opacity: 0.9; }
     .error { color: #ff5555; margin-top: 10px; font-size: 14px; }
 
     .room-options { display: flex; flex-direction: column; gap: 10px; }
 
     /* Chat App Layout */
-    #chat-container { display: none; width: 800px; height: 600px; background: #252636; border-radius: 12px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-    #chat-header { background: #1e1f2c; padding: 15px; text-align: center; font-weight: bold; font-size: 18px; border-bottom: 1px solid #3f415a; }
+    #chat-container { display: none; width: 800px; height: 600px; background: linear-gradient(145deg, #1f1c2c, #928dab); border-radius: 12px; overflow: hidden; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
+    #chat-header { background: rgba(0,0,0,0.4); padding: 15px; text-align: center; font-weight: bold; font-size: 18px; border-bottom: 1px solid rgba(255,255,255,0.1); }
     #chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .message { background: #1e1f2c; padding: 10px 15px; border-radius: 8px; max-width: 80%; align-self: flex-start; word-wrap: break-word; }
-    .message .username { font-size: 12px; color: #7289da; font-weight: bold; margin-bottom: 4px; }
-    .message.system { background: #3f415a; align-self: center; font-style: italic; color: #ffda6a; }
-    #chat-input-area { display: flex; padding: 15px; background: #1e1f2c; gap: 10px; }
-    #chat-input-area input { margin-bottom: 0; }
+    .message { background: rgba(0, 0, 0, 0.4); padding: 10px 15px; border-radius: 8px; max-width: 80%; align-self: flex-start; word-wrap: break-word; }
+    .message .username { font-size: 12px; color: #a8c0ff; font-weight: bold; margin-bottom: 4px; }
+    .message.system { background: rgba(255, 218, 106, 0.2); align-self: center; font-style: italic; color: #ffda6a; }
+    .message img { max-width: 100%; border-radius: 6px; margin-top: 5px; }
+    .message audio { margin-top: 5px; width: 100%; }
+
+    #chat-input-area { display: flex; padding: 15px; background: rgba(0,0,0,0.5); gap: 10px; align-items: center; }
+    #chat-input-area input[type="text"] { margin-bottom: 0; flex: 1; }
+    .icon-btn { width: 45px; height: 45px; padding: 0; display: flex; justify-content: center; align-items: center; font-size: 18px; margin-bottom: 0; background: #3f415a; }
 
     /* Game Modal & Canvas */
-    #game-modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
-    #game-box { background: #252636; padding: 20px; border-radius: 12px; text-align: center; width: 840px; }
+    #game-modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); justify-content: center; align-items: center; z-index: 100; }
+    #game-box { background: #1a1a24; padding: 20px; border-radius: 12px; text-align: center; width: 840px; }
     #canvas-container { position: relative; width: 800px; height: 500px; margin: 15px auto; border-radius: 8px; overflow: hidden; cursor: crosshair; }
     canvas { width: 100%; height: 100%; display: block; }
     #game-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
     .color-tools { display: flex; gap: 10px; align-items: center; }
     #timer-display { font-size: 18px; font-weight: bold; color: #ffda6a; }
-    #role-display { font-size: 18px; font-weight: bold; color: #7289da; }
+    #role-display { font-size: 18px; font-weight: bold; color: #a8c0ff; }
     #cooldown-display { font-size: 16px; font-weight: bold; color: #ff5555; margin-left: 10px; }
   </style>
 </head>
 <body>
 
-  <!-- 1. Username & Room Connection Step (Starts Directly Here) -->
+  <!-- Setup Player Step -->
   <div id="username-screen" class="card">
     <h2>Setup Player</h2>
     <input type="text" id="username-input" placeholder="Your Username">
@@ -52,12 +55,12 @@
       <button onclick="hostRoom()">Host New Game Room</button>
       <div style="margin: 5px 0; font-size: 12px; color: #aaa;">- OR JOIN FRIENDS -</div>
       <input type="text" id="join-code-input" placeholder="Enter Room Code">
-      <button style="background: #2ecc71;" onclick="joinRoom()">Join Friends</button>
+      <button style="background: linear-gradient(90deg, #11998e, #38ef7d);" onclick="joinRoom()">Join Friends</button>
     </div>
     <div id="room-error" class="error"></div>
   </div>
 
-  <!-- 2. Chat Room Screen -->
+  <!-- Chat Room Screen -->
   <div id="chat-container">
     <div id="chat-header">
       Eggplays Chatroom 
@@ -65,12 +68,15 @@
     </div>
     <div id="chat-messages"></div>
     <div id="chat-input-area">
-      <input type="text" id="chat-input" placeholder="Type a message (or type #Mecchachameleon to start a game)...">
-      <button style="width: 100px;" onclick="sendMessage()">Send</button>
+      <input type="file" id="image-input" accept="image/*" style="display: none;" onchange="sendImage(this)">
+      <button class="icon-btn" onclick="document.getElementById('image-input').click()">📷</button>
+      <button class="icon-btn" id="voice-btn" onmousedown="startRecording()" onmouseup="stopRecording()" ontouchstart="startRecording()" ontouchend="stopRecording()">🎤</button>
+      <input type="text" id="chat-input" placeholder="Type a message (or #Mecchachameleon to start)...">
+      <button style="width: 80px; margin-bottom: 0;" onclick="sendMessage()">Send</button>
     </div>
   </div>
 
-  <!-- 3. Game Screen Container -->
+  <!-- Game Screen Container -->
   <div id="game-modal">
     <div id="game-box">
       <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -85,9 +91,9 @@
       </div>
       <div id="game-controls">
         <div class="color-tools" id="painter-tools">
-          <label>Pick Color: </label>
+          <label>Brush Color: </label>
           <input type="color" id="player-color" value="#ff0000">
-          <small>(Tap screen or use WASD/Arrows to move)</small>
+          <small>(Click & drag on your circle to paint yourself! Move with WASD/Arrows)</small>
         </div>
       </div>
     </div>
@@ -95,7 +101,7 @@
 
   <script>
     let myUsername = "";
-    let myColor = "#ff0000";
+    let brushColor = "#ff0000";
     let isSeeker = false;
     let isHost = false;
     let roomCode = "";
@@ -110,19 +116,41 @@
     let cooldownTimer = 0;
     let cooldownInterval = null;
 
+    const HIDER_RADIUS = 35; // Bigger hiders
     let myX = Math.random() * 700 + 50;
     let myY = Math.random() * 400 + 50;
-    let players = {}; 
+    
+    // Local player avatar canvas buffer for brushing
+    const playerCanvas = document.createElement('canvas');
+    playerCanvas.width = HIDER_RADIUS * 2;
+    playerCanvas.height = HIDER_RADIUS * 2;
+    const pCtx = playerCanvas.getContext('2d');
+    
+    // Fill initial gradient on local player canvas
+    function initPlayerCanvas(baseColor) {
+      pCtx.clearRect(0,0, HIDER_RADIUS*2, HIDER_RADIUS*2);
+      const grad = pCtx.createLinearGradient(0, 0, HIDER_RADIUS*2, HIDER_RADIUS*2);
+      grad.addColorStop(0, baseColor);
+      grad.addColorStop(1, '#ffffff');
+      pCtx.fillStyle = grad;
+      pCtx.beginPath();
+      pCtx.arc(HIDER_RADIUS, HIDER_RADIUS, HIDER_RADIUS, 0, Math.PI*2);
+      pCtx.fill();
+    }
 
+    let players = {}; 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+
+    // Voice Recorder Variables
+    let mediaRecorder = null;
+    let audioChunks = [];
 
     function connectMQTT(code, onReady) {
       document.getElementById('room-error').innerText = "Connecting...";
       roomCode = code.toUpperCase();
       roomTopic = "eggplays/game/" + roomCode;
 
-      // Connects over standard WebSockets (wss://) via public broker
       client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
 
       client.on('connect', () => {
@@ -193,6 +221,10 @@
     function handleNetworkData(data) {
       if (data.type === 'CHAT') {
         appendMessage(data.sender, data.msg);
+      } else if (data.type === 'IMAGE') {
+        appendMediaMessage(data.sender, data.img, 'image');
+      } else if (data.type === 'AUDIO') {
+        appendMediaMessage(data.sender, data.audio, 'audio');
       } else if (data.type === 'SYSTEM') {
         appendMessage('System', data.msg, true);
       } else if (data.type === 'REGISTER') {
@@ -211,6 +243,7 @@
       }
     }
 
+    // Chat Media Handling
     function sendMessage() {
       const input = document.getElementById('chat-input');
       const text = input.value.trim();
@@ -226,6 +259,46 @@
       input.value = '';
     }
 
+    function sendImage(fileInput) {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Img = e.target.result;
+        sendData({ type: 'IMAGE', img: base64Img });
+        appendMediaMessage(myUsername, base64Img, 'image');
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = '';
+    }
+
+    function startRecording() {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = () => {
+          const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+          const reader = new FileReader();
+          reader.onload = function(e) {
+            const base64Audio = e.target.result;
+            sendData({ type: 'AUDIO', audio: base64Audio });
+            appendMediaMessage(myUsername, base64Audio, 'audio');
+          };
+          reader.readAsDataURL(audioBlob);
+        };
+        mediaRecorder.start();
+        document.getElementById('voice-btn').style.background = '#ff5555';
+      }).catch(err => alert("Microphone access denied or unavailable!"));
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+        document.getElementById('voice-btn').style.background = '#3f415a';
+      }
+    }
+
     function appendMessage(sender, msg, isSystem = false) {
       const container = document.getElementById('chat-messages');
       const msgDiv = document.createElement('div');
@@ -237,6 +310,59 @@
       }
       container.appendChild(msgDiv);
       container.scrollTop = container.scrollHeight;
+    }
+
+    function appendMediaMessage(sender, src, type) {
+      const container = document.getElementById('chat-messages');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'message';
+      let html = `<div class="username">${sender}</div>`;
+      if (type === 'image') html += `<img src="${src}">`;
+      if (type === 'audio') html += `<audio src="${src}" controls></audio>`;
+      msgDiv.innerHTML = html;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // Pattern & Canvas Rendering
+    function generateGradientBackground(seedVal) {
+      let random = () => { seedVal = (seedVal * 9301 + 49297) % 233280; return seedVal / 233280; };
+
+      // Multi-stop base linear background gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      bgGrad.addColorStop(0, '#110022');
+      bgGrad.addColorStop(0.5, '#2a085c');
+      bgGrad.addColorStop(1, '#001133');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'];
+
+      for (let i = 0; i < 70; i++) {
+        let x = random() * canvas.width;
+        let y = random() * canvas.height;
+        let size = random() * 100 + 30;
+        let c1 = colors[Math.floor(random() * colors.length)];
+        let c2 = colors[Math.floor(random() * colors.length)];
+
+        // Shape Gradient
+        let shapeGrad = ctx.createRadialGradient(x, y, 5, x, y, size);
+        shapeGrad.addColorStop(0, c1);
+        shapeGrad.addColorStop(1, c2);
+
+        ctx.fillStyle = shapeGrad;
+        let shape = Math.floor(random() * 3);
+
+        ctx.beginPath();
+        if (shape === 0) ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+        else if (shape === 1) ctx.fillRect(x - size/2, y - size/2, size, size);
+        else {
+          ctx.moveTo(x, y - size/2);
+          ctx.lineTo(x + size/2, y + size/2);
+          ctx.lineTo(x - size/2, y + size/2);
+        }
+        ctx.fill();
+      }
     }
 
     let seed = 0;
@@ -252,35 +378,10 @@
       }
     }
 
-    function generateRandomPattern(seedVal) {
-      ctx.fillStyle = '#2b2b36';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'];
-      let random = () => { seedVal = (seedVal * 9301 + 49297) % 233280; return seedVal / 233280; };
-
-      for (let i = 0; i < 80; i++) {
-        ctx.fillStyle = colors[Math.floor(random() * colors.length)];
-        let shape = Math.floor(random() * 3);
-        let x = random() * canvas.width;
-        let y = random() * canvas.height;
-        let size = random() * 80 + 20;
-
-        ctx.beginPath();
-        if (shape === 0) ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-        else if (shape === 1) ctx.fillRect(x, y, size, size);
-        else {
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + size, y + size);
-          ctx.lineTo(x - size, y + size);
-        }
-        ctx.fill();
-      }
-    }
-
     function setupGamePhase(patternSeed) {
       document.getElementById('game-modal').style.display = 'flex';
-      generateRandomPattern(patternSeed);
+      initPlayerCanvas('#00ffff');
+      generateGradientBackground(patternSeed);
 
       seekerCooldown = false;
       cooldownTimer = 0;
@@ -293,7 +394,11 @@
       document.getElementById('role-display').innerText = isSeeker ? "Role: SEEKER (Wait for hiding phase)" : "Role: RUNNER / HIDER";
       document.getElementById('painter-tools').style.display = isSeeker ? 'none' : 'flex';
 
-      players[myUsername] = { x: myX, y: myY, color: myColor, isSeeker: isSeeker, isCaught: false };
+      players[myUsername] = { 
+        x: myX, y: myY, 
+        canvasData: playerCanvas.toDataURL(), 
+        isSeeker: isSeeker, isCaught: false 
+      };
 
       clearInterval(timerInterval);
       timerInterval = setInterval(() => {
@@ -316,32 +421,27 @@
       requestAnimationFrame(gameLoop);
     }
 
+    // Brush Color Selector
     document.getElementById('player-color').addEventListener('input', (e) => {
-      if (!isSeeker && gamePhase === 'hiding') {
-        myColor = e.target.value;
-      }
+      brushColor = e.target.value;
     });
 
-    window.addEventListener('keydown', (e) => {
-      if (!isSeeker && gamePhase === 'hiding') {
-        const speed = 8;
-        if (e.key === "ArrowUp" || e.key === "w") myY = Math.max(15, myY - speed);
-        if (e.key === "ArrowDown" || e.key === "s") myY = Math.min(canvas.height - 15, myY + speed);
-        if (e.key === "ArrowLeft" || e.key === "a") myX = Math.max(15, myX - speed);
-        if (e.key === "ArrowRight" || e.key === "d") myX = Math.min(canvas.width - 15, myX + speed);
-      }
-    });
-
+    // Painting Mechanics on Player Body
+    let isPainting = false;
     canvas.addEventListener('pointerdown', (e) => {
       const rect = canvas.getBoundingClientRect();
       const touchX = e.clientX - rect.left;
       const touchY = e.clientY - rect.top;
 
       if (!isSeeker && gamePhase === 'hiding') {
-        myX = touchX;
-        myY = touchY;
+        const dist = Math.hypot(touchX - myX, touchY - myY);
+        if (dist <= HIDER_RADIUS) {
+          isPainting = true;
+          paintOnPlayer(touchX - myX + HIDER_RADIUS, touchY - myY + HIDER_RADIUS);
+        }
       }
 
+      // Seeker Tagging
       if (isSeeker && gamePhase === 'seeking') {
         if (seekerCooldown) return;
 
@@ -349,7 +449,7 @@
           if (user !== myUsername && !players[user].isCaught) {
             const p = players[user];
             const dist = Math.hypot(p.x - touchX, p.y - touchY);
-            if (dist < 35) {
+            if (dist < HIDER_RADIUS + 10) {
               sendData({ type: 'TAGGED', target: user });
               players[user].isCaught = true;
             }
@@ -379,44 +479,79 @@
       }
     });
 
+    canvas.addEventListener('pointermove', (e) => {
+      if (isPainting && !isSeeker && gamePhase === 'hiding') {
+        const rect = canvas.getBoundingClientRect();
+        const touchX = e.clientX - rect.left;
+        const touchY = e.clientY - rect.top;
+        paintOnPlayer(touchX - myX + HIDER_RADIUS, touchY - myY + HIDER_RADIUS);
+      }
+    });
+
+    window.addEventListener('pointerup', () => isPainting = false);
+
+    function paintOnPlayer(px, py) {
+      pCtx.save();
+      pCtx.beginPath();
+      pCtx.arc(HIDER_RADIUS, HIDER_RADIUS, HIDER_RADIUS, 0, Math.PI * 2);
+      pCtx.clip(); // Restrict painting strictly inside body canvas
+
+      pCtx.fillStyle = brushColor;
+      pCtx.beginPath();
+      pCtx.arc(px, py, 8, 0, Math.PI * 2);
+      pCtx.fill();
+      pCtx.restore();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isSeeker && gamePhase === 'hiding') {
+        const speed = 8;
+        if (e.key === "ArrowUp" || e.key === "w") myY = Math.max(HIDER_RADIUS, myY - speed);
+        if (e.key === "ArrowDown" || e.key === "s") myY = Math.min(canvas.height - HIDER_RADIUS, myY + speed);
+        if (e.key === "ArrowLeft" || e.key === "a") myX = Math.max(HIDER_RADIUS, myX - speed);
+        if (e.key === "ArrowRight" || e.key === "d") myX = Math.min(canvas.width - HIDER_RADIUS, myX + speed);
+      }
+    });
+
     function endGame(seekerWon) {
       gamePhase = "ended";
       clearInterval(timerInterval);
       clearInterval(cooldownInterval);
-      setTimeout(() => {
-        alert(seekerWon ? "Seeker Won! Caught all hiders!" : "Hiders Won! Time ran out!");
-        document.getElementById('game-modal').style.display = 'none';
-      }, 100);
+      document.getElementById('role-display').innerText = seekerWon ? "GAME OVER: Seeker Won!" : "GAME OVER: Hiders Won!";
+      document.getElementById('timer-display').innerText = "Locked";
+      // Hiders are kept in game and cannot go back
     }
 
     function gameLoop() {
       if (players[myUsername]) {
         players[myUsername].x = myX;
         players[myUsername].y = myY;
-        players[myUsername].color = myColor;
+        players[myUsername].canvasData = playerCanvas.toDataURL();
         sendData({ type: 'POS_UPDATE', sender: myUsername, playerData: players[myUsername] });
       }
 
-      generateRandomPattern(seed);
+      generateGradientBackground(seed);
 
+      // Render players (no outline, no nametags)
       Object.keys(players).forEach(user => {
         const p = players[user];
         if (p.isSeeker) return;
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
-        ctx.fillStyle = p.isCaught ? '#555555' : p.color;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
+        if (p.canvasData) {
+          const img = new Image();
+          img.src = p.canvasData;
+          ctx.drawImage(img, p.x - HIDER_RADIUS, p.y - HIDER_RADIUS, HIDER_RADIUS * 2, HIDER_RADIUS * 2);
+        }
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '12px sans-serif';
-        ctx.fillText(user, p.x - 15, p.y - 20);
+        if (p.isCaught) {
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, HIDER_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+        }
       });
 
-      if (gamePhase !== "ended") {
+      if (gamePhase !== "none") {
         requestAnimationFrame(gameLoop);
       }
     }
